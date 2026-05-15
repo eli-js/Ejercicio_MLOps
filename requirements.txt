@@ -1,0 +1,23 @@
+# Core ML
+scikit-learn==1.4.2
+pandas==2.2.2
+numpy==1.26.4
+
+# API
+fastapi==0.111.0
+
+# Fijar la versión a 0.28.1 para asegurar compatibilidad con Prefect
+uvicorn[standard]==0.28.1
+pydantic==2.7.1
+
+# MLflow tracking
+mlflow==2.13.0
+
+# Orchestration
+prefect==2.19.4
+
+# Monitoring
+prometheus-client==0.20.0
+
+# Utilities
+python-dotenv==1.0.1

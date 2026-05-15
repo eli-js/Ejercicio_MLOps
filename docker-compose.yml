@@ -1,0 +1,92 @@
+version: "3.9"
+
+services:
+
+  # ── Servidor de seguimiento MLflow 
+  mlflow:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.mlflow
+    container_name: mlflow
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow_data:/mlflow
+    networks:
+      - mlops-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ── Job de Entrenamiento
+  train:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.train
+    container_name: train
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    environment:
+      - MLFLOW_TRACKING_URI=http://mlflow:5000
+      - MLFLOW_EXPERIMENT=mlops-simple
+    volumes:
+      - ./models:/app/models      # persist trained model to host
+    networks:
+      - mlops-net
+
+  # ── API de Inferencia 
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    container_name: api
+    depends_on:
+      - train
+    ports:
+      - "8000:8000"
+    environment:
+      - MLFLOW_TRACKING_URI=http://mlflow:5000
+    volumes:
+      - ./models:/app/models      # read trained model
+    networks:
+      - mlops-net
+    restart: unless-stopped
+
+  # ── Prometheus ──────────────────────────────────────────────────────────────
+  prometheus:
+    image: prom/prometheus:v2.51.2
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+    networks:
+      - mlops-net
+    restart: unless-stopped
+
+  # ── Grafana (panel opcional)
+  grafana:
+    image: grafana/grafana:10.4.2
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - grafana_data:/var/lib/grafana
+    networks:
+      - mlops-net
+    restart: unless-stopped
+
+volumes:
+  mlflow_data:
+  grafana_data:
+
+networks:
+  mlops-net:
+    driver: bridge
